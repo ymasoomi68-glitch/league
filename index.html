@@ -50,9 +50,20 @@ function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 function init(){const nm=['شاهین‌ها','عقاب‌ها','پلنگ‌ها','ستاره‌ها','رعدها','موج‌ها'];let n=1;const d=new Date();while(d.getDay()!=6)d.setDate(d.getDate()+1);
 const s={teams:nm.map((t,i)=>({id:'t'+i,name:t,members:Array.from({length:i<5?5:4},()=>'دانش‌آموز '+n++)})),matches:[],start:d.toISOString().slice(0,10)};genRound(s);return s}
 function pairsOf(ids){const a=ids.slice(),R=[];for(let k=0;k<a.length-1;k++){const p=[];for(let i=0;i<a.length/2;i++)p.push([a[i],a[a.length-1-i]]);R.push(p);a.splice(1,0,a.pop())}return R}
-function genRound(s){const r=Math.max(0,...s.matches.map(m=>m.round))+1;let c=s.matches.length;
-pairsOf(s.teams.map(t=>t.id)).forEach((p,k)=>{const sh=(k+r)%p.length;p.slice(sh).concat(p.slice(0,sh)).forEach(([a,b])=>{if(r%2==0)[a,b]=[b,a];
-s.matches.push({id:uid(),round:r,week:Math.floor(c/6)+1,day:Math.floor(c%6/3),slot:c%3+1,a,b,ga:0,gb:0,status:'scheduled',events:[]});c++})})}
+function perms(n){if(n<2)return[[0]];const o=[];perms(n-1).forEach(p=>{for(let i=0;i<=p.length;i++)o.push([...p.slice(0,i),n-1,...p.slice(i)])});return o}
+function genRound(s){const r=Math.max(0,...s.matches.map(m=>m.round))+1,c0=s.matches.length,ids=s.teams.map(t=>t.id),N=ids.length,n=N/2,PM=perms(n);
+const M=Math.round((c0+N*(N-1)/2)*2/N),bs=Math.floor(M/n),rm=M%n,idealQ=N*(rm*(bs+1)**2+(n-rm)*bs*bs)*100;
+const cnt={},last={};ids.forEach(t=>{cnt[t]=Array(n).fill(0);last[t]=-1});
+s.matches.slice().sort((x,y)=>x.week-y.week||x.day-y.day||x.slot-y.slot).forEach(m=>[m.a,m.b].forEach(t=>{if(cnt[t]&&m.slot<=n){cnt[t][m.slot-1]++;last[t]=m.slot-1}}));
+let best=null,bd=null,bc=1e9,bq=1e9,days;
+function go(d,cn,ls,cons,ch){let q=0;for(const t in cn)cn[t].forEach(x=>q+=x*x*100);if(q+cons>=bc)return;
+if(d==days.length){bc=q+cons;bq=q;best=ch;bd=days;return}
+PM.forEach(p=>{const c2={},l2={...ls};for(const t in cn)c2[t]=cn[t].slice();let add=0;
+days[d].forEach(([a,b],i)=>[a,b].forEach(t=>{if(l2[t]==p[i])add++;c2[t][p[i]]++;l2[t]=p[i]}));go(d+1,c2,l2,cons+add,ch.concat([p]))})}
+for(const L of perms(N)){days=pairsOf(L.map(i=>ids[i]));go(0,cnt,last,0,[]);if(bq==idealQ)break}
+bd.forEach((pr,d)=>{const base=c0+d*n,w=Math.floor(base/(2*n))+1,dy=Math.floor(base%(2*n)/n);
+pr.map(([a,b],i)=>({a,b,sl:best[d][i]})).sort((x,y)=>x.sl-y.sl).forEach(({a,b,sl})=>{if(r%2==0)[a,b]=[b,a];
+s.matches.push({id:uid(),round:r,week:w,day:dy,slot:sl+1,a,b,ga:0,gb:0,status:'scheduled',events:[]})})})}
 const T=id=>S.teams.find(t=>t.id==id)||{name:'؟',members:[]};
 function date(m){const d=new Date(S.start+'T12:00:00');d.setDate(d.getDate()+(m.week-1)*7+(m.day?2:0));return new Intl.DateTimeFormat('fa-IR',{dateStyle:'medium'}).format(d)}
 const sorted=()=>S.matches.slice().sort((x,y)=>x.week-y.week||x.day-y.day||x.slot-y.slot);
@@ -76,7 +87,7 @@ matches(){const ms=sorted().filter(m=>(!F.w||m.week==F.w)&&(!F.t||m.a==F.t||m.b=
 return`<div class="row np"><select data-f="w"><option value="">همه هفته‌ها</option>${W.map(w=>`<option value="${w}" ${F.w==w?'selected':''}>هفته ${fd(w)}</option>`).join('')}</select><select data-f="t"><option value="">همه تیم‌ها</option>${S.teams.map(t=>`<option value="${t.id}" ${F.t==t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select><select data-f="s"><option value="">همه وضعیت‌ها</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${F.s==k?'selected':''}>${v}</option>`).join('')}</select></div>
 <div class="row np"><label>تاریخ شروع (شنبه هفته اول):</label><input type="date" id="sd" value="${S.start}"><button class="b" data-a="nextround">برنامه‌ریزی دور بعدی</button><button class="b s" data-a="regen">ساخت مجدد برنامه</button><button class="b s" data-a="addm">+ مسابقه دستی</button><button class="b s" onclick="print()">چاپ</button></div>
 <div class="card">${ms.map(m=>`${mrow(m)}`).join('')||'مسابقه‌ای پیدا نشد.'}</div>
-<div class="card"><h3>بررسی عدالت برنامه</h3><small>${ck.dup?'⚠️ تکرار بازی در یک دور: '+ck.dup:'✅ هیچ تیمی در یک دور دو بار با یک حریف بازی نکرده.'}</small><div class="tw"><table><tr><th>تیم</th><th>تایم اول</th><th>تایم دوم</th><th>تایم سوم</th></tr>${S.teams.map(t=>`<tr><td class="l">${esc(t.name)}</td>${[1,2,3].map(s=>`<td>${fd(S.matches.filter(m=>(m.a==t.id||m.b==t.id)&&m.slot==s).length)}</td>`).join('')}</tr>`).join('')}</table></div></div>`},
+<div class="card"><h3>بررسی عدالت برنامه</h3><small>${ck.dup?'⚠️ تکرار بازی در یک دور: '+ck.dup:'✅ هیچ تیمی در یک دور دو بار با یک حریف بازی نکرده.'}</small><br><small>${ck.unf?'⚠️ گردش تایم متعادل نیست: '+esc(ck.unf):'✅ گردش تایم‌ها عادلانه است (اختلاف هر تیم حداکثر ۱ بار).'}</small><div class="tw"><table><tr><th>تیم</th><th>تایم اول</th><th>تایم دوم</th><th>تایم سوم</th></tr>${S.teams.map(t=>`<tr><td class="l">${esc(t.name)}</td>${[1,2,3].map(s=>`<td>${fd(S.matches.filter(m=>(m.a==t.id||m.b==t.id)&&m.slot==s).length)}</td>`).join('')}</tr>`).join('')}</table></div></div>`},
 table(){return`<div class="row np"><button class="b s" onclick="print()">چاپ / PDF</button></div><div class="card"><h2>جدول رده‌بندی لیگ</h2>${tbl(1)}<small>امتیاز: برد ۳، مساوی ۱، باخت ۰ — تساوی امتیاز: تفاضل گل، سپس گل زده</small></div>`},
 stats(){const R=table(),ev=t=>S.matches.flatMap(m=>m.events.filter(e=>e.type==t).map(e=>({...e,m})));
 const cnt=(t,w)=>{const o={};ev(t).forEach(e=>o[e.player]=(o[e.player]||0)+(t=='goal'?+e.count||1:1));return Object.entries(o).sort((a,b)=>b[1]-a[1])};
@@ -87,7 +98,7 @@ return`<div class="grid">${[['بهترین تیم',any?esc(R[0].n):'—'],['به
 <div class="card"><h2>تاریخچه</h2><select id="hist"><option value="">انتخاب تیم یا دانش‌آموز…</option>${S.teams.map(t=>`<option value="T|${t.id}">تیم ${esc(t.name)}</option>`).join('')}${all.map(x=>`<option value="P|${esc(x.n)}">${esc(x.n)}</option>`).join('')}</select><div id="histout"></div></div>
 <div class="card"><h2>بهترین بازیکن هر مسابقه</h2>${S.matches.filter(m=>m.events.some(e=>e.type=='best')).map(m=>`<div>${esc(T(m.a).name)} - ${esc(T(m.b).name)}: <b>${m.events.filter(e=>e.type=='best').map(e=>esc(e.player)).join('، ')}</b></div>`).join('')||'هنوز ثبت نشده.'}</div>`},
 data(){return`<div class="card"><h2>پشتیبان‌گیری</h2><div class="row"><button class="b" data-a="exp">دانلود نسخه پشتیبان (JSON)</button><label class="b s" style="cursor:pointer">بازیابی از فایل<input type="file" id="imp" accept=".json" hidden></label><button class="b d" data-a="reset">پاک‌سازی و شروع دوباره</button></div><small>اطلاعات پس از هر تغییر به‌صورت خودکار در مرورگر ذخیره می‌شود.</small></div>`}};
-function Chk(){let dup='';const by={};S.matches.forEach(m=>{const k=m.round+'|'+[m.a,m.b].sort();if(by[k])dup=T(m.a).name+' و '+T(m.b).name;by[k]=1});return{dup}}
+function Chk(){let dup='';const by={};S.matches.forEach(m=>{const k=m.round+'|'+[m.a,m.b].sort();if(by[k])dup=T(m.a).name+' و '+T(m.b).name;by[k]=1});let unf='';S.teams.forEach(t=>{const c=[1,2,3].map(s=>S.matches.filter(m=>(m.a==t.id||m.b==t.id)&&m.slot==s).length);if(Math.max(...c)-Math.min(...c)>1)unf+=(unf?'، ':'')+t.name});return{dup,unf}}
 function hist(v){const[k,x]=v.split('|');let ms=sorted().filter(m=>m.status=='done');
 if(k=='T')ms=ms.filter(m=>m.a==x||m.b==x);else{const t=S.teams.find(t=>t.members.includes(x));ms=ms.filter(m=>t&&(m.a==t.id||m.b==t.id))}
 return ms.map(m=>`${mrow(m)}${k=='P'?'<small>'+m.events.filter(e=>e.player==x).map(e=>EV[e.type]+(e.type=='goal'?' ×'+fd(e.count||1):'')).join('، ')+'</small>':''}`).join('')||'بازی پایان‌یافته‌ای نیست.'}
